@@ -1,0 +1,29 @@
+{
+  "name": "obsidian-contextpack",
+  "version": "1.0.0",
+  "description": "Compile Obsidian notes and wikilinks into clean, token-budgeted AI context packs — 100% local.",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && node esbuild.config.mjs production",
+    "build:test": "node esbuild.config.mjs test",
+    "test": "node esbuild.config.mjs test && node --test tests/contextpack.test.mjs"
+  },
+  "keywords": [
+    "obsidian",
+    "obsidian-plugin",
+    "ai",
+    "llm",
+    "markdown",
+    "context",
+    "tokens"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.25.0",
+    "obsidian": "^1.7.2",
+    "typescript": "^5.7.3"
+  }
+}

@@ -1,0 +1,201 @@
+.contextpack-status-bar {
+  cursor: pointer;
+}
+
+.contextpack-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.contextpack-header h2 {
+  margin: 0 0 4px 0;
+}
+
+.contextpack-subtitle {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.contextpack-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 6px;
+  background-color: var(--background-secondary);
+}
+
+.contextpack-control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.contextpack-label {
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.contextpack-chip.is-active {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.contextpack-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-ui-small);
+  margin-left: auto;
+}
+
+.contextpack-pro-banner {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary-alt);
+  font-size: var(--font-ui-small);
+}
+
+.contextpack-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.contextpack-stat-card {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary);
+}
+
+.contextpack-stat-value {
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.contextpack-stat-label {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.contextpack-breakdown h3,
+.contextpack-section-header h3 {
+  margin: 4px 0;
+  font-size: var(--font-ui-medium);
+}
+
+.contextpack-note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 160px;
+  overflow-y: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+}
+
+.contextpack-note-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small);
+}
+
+.contextpack-note-item:last-child {
+  border-bottom: none;
+}
+
+.contextpack-note-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.contextpack-note-tokens {
+  font-family: var(--font-monospace);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.contextpack-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: var(--font-ui-smaller);
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+  margin-right: 4px;
+}
+
+.contextpack-badge.is-warn {
+  background-color: var(--background-modifier-error);
+  color: var(--text-on-accent);
+}
+
+.contextpack-badge.is-shield {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.contextpack-preview {
+  width: 100%;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  resize: vertical;
+  padding: 8px;
+  border-radius: 6px;
+}
+
+.contextpack-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.contextpack-muted {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.contextpack-audit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-ui-small);
+}
+
+.contextpack-audit-table th,
+.contextpack-audit-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.contextpack-audit-link {
+  cursor: pointer;
+}
+
+.contextpack-settings-section {
+  margin-bottom: 18px;
+}
+
+.contextpack-license-status {
+  margin-bottom: 8px;
+}
+
+.contextpack-profile-card {
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background-color: var(--background-secondary);
+}
