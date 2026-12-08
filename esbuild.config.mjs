@@ -19,8 +19,7 @@ if (isTest) {
       'src/core/token-estimator.ts',
       'src/core/privacy-shield.ts',
       'src/core/graph-packer.ts',
-      'src/core/context-compiler.ts',
-      'src/core/polar-license.ts'
+      'src/core/context-compiler.ts'
     ],
     outdir: '.test-dist',
     bundle: true,

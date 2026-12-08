@@ -29,18 +29,18 @@ export const DEFAULT_SETTINGS: ContextPackSettings = {
       includeBacklinks: true,
       outputPath: 'CLAUDE.md'
     }
-  ],
-  licenseRecord: null
+  ]
 };
 
 export interface FreeCompileOptions {
   includeFrontmatterSummary?: boolean;
   stripBase64?: boolean;
   cleanBoilerplate?: boolean;
+  privacy?: PrivacyConfig;
 }
 
 /**
- * Free Core (MIT, always unlocked):
+ * Quick 1-Hop compiler (MIT):
  * Compiles the current note + 1-hop outgoing `[[wikilinks]]` into clean AI-ready Markdown.
  */
 export function compileFreeContext(
@@ -54,12 +54,13 @@ export function compileFreeContext(
     includeBacklinks: false,
     stripBase64: options.stripBase64 !== false,
     cleanBoilerplate: options.cleanBoilerplate !== false,
-    includeFrontmatterSummary: options.includeFrontmatterSummary !== false
+    includeFrontmatterSummary: options.includeFrontmatterSummary !== false,
+    privacy: options.privacy
   });
 }
 
 /**
- * Pro Smart Pack:
+ * Smart Pack compiler (MIT):
  * Multi-hop (up to 2-hop) + backlinks + TF-IDF relevance scoring + strict token budget
  * + Privacy & Secret Shield.
  */

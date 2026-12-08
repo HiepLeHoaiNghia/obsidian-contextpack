@@ -126,16 +126,6 @@ export interface BloatAuditReport {
   topHeavyNotes: BloatAuditEntry[];
 }
 
-export interface PolarLicenseRecord {
-  key: string;
-  activationId: string | null;
-  status: string;
-  expiresAt: string | null;
-  label?: string;
-  activatedAt: number;
-  lastValidatedAt: number;
-}
-
 export interface ContextPackSettings {
   defaultTokenBudget: number;
   includeFrontmatterSummary: boolean;
@@ -143,5 +133,4 @@ export interface ContextPackSettings {
   showStatusBarTokens: boolean;
   privacy: PrivacyConfig;
   profiles: ContextProfile[];
-  licenseRecord: PolarLicenseRecord | null;
 }

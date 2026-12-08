@@ -8,12 +8,6 @@ import {
 import { estimateTokens, formatTokenCount } from './core/token-estimator';
 import { auditVaultBloat, DEFAULT_PRIVACY_CONFIG } from './core/privacy-shield';
 import {
-  createPolarLicenseClient,
-  type PolarLicenseClient
-} from './core/polar-license';
-import {
-  createObsidianFetchAdapter,
-  createPluginSettingsStorageAdapter,
   loadVaultNotes,
   writeVaultMarkdownFile
 } from './obsidian-adapter';
@@ -23,7 +17,6 @@ import { ContextPackSettingTab } from './settings-tab';
 
 export default class ContextPackPlugin extends Plugin {
   settings: ContextPackSettings = { ...DEFAULT_SETTINGS };
-  licenseClient!: PolarLicenseClient;
 
   private statusBarEl: HTMLElement | null = null;
   private statusDebounceTimer: number | null = null;
@@ -31,20 +24,9 @@ export default class ContextPackPlugin extends Plugin {
   async onload(): Promise<void> {
     await this.loadSettings();
 
-    this.licenseClient = createPolarLicenseClient({
-      fetchImpl: createObsidianFetchAdapter(),
-      storage: createPluginSettingsStorageAdapter(
-        () => this.settings.licenseRecord,
-        async (record) => {
-          this.settings.licenseRecord = record;
-          await this.saveSettings();
-        }
-      )
-    });
-
     // Ribbon Icon: 1-click open ContextPack modal for current note
     this.addRibbonIcon('package', 'ContextPack: Compile AI Context', () => {
-      void this.openContextModal('free');
+      void this.openContextModal('smart');
     });
 
     // Status Bar: Live token count preview for active note
@@ -52,10 +34,10 @@ export default class ContextPackPlugin extends Plugin {
     this.statusBarEl.addClass('contextpack-status-bar');
     this.statusBarEl.setAttr('aria-label', 'ContextPack token estimate (click to compile)');
     this.registerDomEvent(this.statusBarEl, 'click', () => {
-      void this.openContextModal('free');
+      void this.openContextModal('smart');
     });
 
-    // Command 1 (Free): Instant 1-click copy current note + 1-hop wikilinks
+    // Command 1: Instant 1-click copy current note + 1-hop wikilinks (with Privacy Shield)
     this.addCommand({
       id: 'compile-free-copy',
       name: 'Compile current note + 1-hop links (Copy to clipboard)',
@@ -64,37 +46,37 @@ export default class ContextPackPlugin extends Plugin {
       }
     });
 
-    // Command 2 (Free + Pro UI): Open interactive modal with breakdown & controls
+    // Command 2: Open interactive modal with breakdown & controls
     this.addCommand({
       id: 'open-contextpack-modal',
       name: 'Open ContextPack preview & token breakdown',
       callback: () => {
-        void this.openContextModal('free');
+        void this.openContextModal('smart');
       }
     });
 
-    // Command 3 (Pro): Smart Pack with 2-hop + backlinks + token budget
+    // Command 3: Smart Pack with 2-hop + backlinks + token budget
     this.addCommand({
       id: 'smart-pack-pro',
-      name: 'Smart Pack with Token Budget (2-hop + backlinks) [Pro]',
+      name: 'Smart Pack with Token Budget (2-hop + backlinks)',
       callback: () => {
-        void this.openContextModal('pro');
+        void this.openContextModal('smart');
       }
     });
 
-    // Command 4 (Pro): Export first/configured Context Profile to CLAUDE.md / CONTEXT.md
+    // Command 4: Export Saved Context Profile to CLAUDE.md / CONTEXT.md
     this.addCommand({
       id: 'export-profile-pro',
-      name: 'Export Saved Context Profile to CLAUDE.md / CONTEXT.md [Pro]',
+      name: 'Export Saved Context Profile to CLAUDE.md / CONTEXT.md',
       callback: () => {
         void this.exportDefaultProfile();
       }
     });
 
-    // Command 5 (Pro): Vault Token Bloat Audit
+    // Command 5: Vault Token Bloat Audit
     this.addCommand({
       id: 'vault-bloat-audit-pro',
-      name: 'Run Vault Token Bloat Audit [Pro]',
+      name: 'Run Vault Token Bloat Audit',
       callback: () => {
         void this.openBloatAuditModal();
       }
@@ -115,11 +97,6 @@ export default class ContextPackPlugin extends Plugin {
     );
 
     this.refreshStatusBar();
-
-    // Non-blocking background license check honoring 7-day offline grace
-    if (this.settings.licenseRecord) {
-      void this.licenseClient.validateLicense();
-    }
   }
 
   onunload(): void {
@@ -140,8 +117,7 @@ export default class ContextPackPlugin extends Plugin {
       },
       profiles: Array.isArray(loaded?.profiles)
         ? loaded.profiles
-        : DEFAULT_SETTINGS.profiles.map((p) => ({ ...p })),
-      licenseRecord: loaded?.licenseRecord ?? null
+        : DEFAULT_SETTINGS.profiles.map((p) => ({ ...p }))
     };
   }
 
@@ -195,7 +171,8 @@ export default class ContextPackPlugin extends Plugin {
     const notes = await loadVaultNotes(this.app);
     const result = compileFreeContext(activeFile.path, notes, {
       stripBase64: this.settings.stripBase64,
-      includeFrontmatterSummary: this.settings.includeFrontmatterSummary
+      includeFrontmatterSummary: this.settings.includeFrontmatterSummary,
+      privacy: this.settings.privacy
     });
 
     await navigator.clipboard.writeText(result.markdown);
@@ -204,18 +181,11 @@ export default class ContextPackPlugin extends Plugin {
     );
   }
 
-  async openContextModal(initialMode: ContextModalMode): Promise<void> {
+  async openContextModal(initialMode: ContextModalMode = 'smart'): Promise<void> {
     const activeFile = this.getActiveMarkdownFile();
     if (!activeFile) {
       new Notice('Open a Markdown note first.');
       return;
-    }
-
-    const isPro = await this.licenseClient.isProActive();
-    if (initialMode === 'pro' && !isPro) {
-      new Notice(
-        'Smart Pack (2-hop + backlinks + token budget) requires ContextPack Pro. Opening Free preview.'
-      );
     }
 
     const notes = await loadVaultNotes(this.app);
@@ -223,8 +193,7 @@ export default class ContextPackPlugin extends Plugin {
       seedPath: activeFile.path,
       notes,
       settings: this.settings,
-      isPro,
-      initialMode: isPro ? initialMode : 'free'
+      initialMode
     });
     modal.open();
   }
@@ -238,12 +207,6 @@ export default class ContextPackPlugin extends Plugin {
   }
 
   async exportProfileById(profileId: string): Promise<void> {
-    const isPro = await this.licenseClient.isProActive();
-    if (!isPro) {
-      new Notice('Saved Context Profiles & CLAUDE.md/CONTEXT.md export require ContextPack Pro.');
-      return;
-    }
-
     const profile = this.settings.profiles.find((p) => p.id === profileId);
     if (!profile) {
       new Notice('Context Profile not found.');
@@ -264,12 +227,6 @@ export default class ContextPackPlugin extends Plugin {
   }
 
   async openBloatAuditModal(): Promise<void> {
-    const isPro = await this.licenseClient.isProActive();
-    if (!isPro) {
-      new Notice('Vault Token Bloat Audit requires ContextPack Pro.');
-      return;
-    }
-
     const notes = await loadVaultNotes(this.app);
     const report = auditVaultBloat(notes, 25);
     new BloatAuditModal(this.app, report).open();

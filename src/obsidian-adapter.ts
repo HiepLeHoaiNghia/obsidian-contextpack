@@ -1,6 +1,5 @@
-import { App, TFile, normalizePath, requestUrl } from 'obsidian';
-import type { PolarLicenseRecord, VaultNote } from './core/types';
-import type { FetchLike, LicenseStorageAdapter } from './core/polar-license';
+import { App, TFile, normalizePath } from 'obsidian';
+import type { VaultNote } from './core/types';
 
 /**
  * Loads all Markdown notes from the active Obsidian vault into pure VaultNote records.
@@ -49,46 +48,4 @@ export async function writeVaultMarkdownFile(
   }
 
   return app.vault.create(cleanPath, content);
-}
-
-/**
- * Wraps Obsidian's `requestUrl` into the pure `FetchLike` contract so Polar Customer Portal
- * requests work reliably across Desktop and Mobile without browser CORS restrictions.
- */
-export function createObsidianFetchAdapter(): FetchLike {
-  return async (url, init) => {
-    const response = await requestUrl({
-      url,
-      method: init.method,
-      headers: init.headers,
-      body: init.body,
-      throw: false
-    });
-    return {
-      ok: response.status >= 200 && response.status < 300,
-      status: response.status,
-      text: async () => response.text ?? ''
-    };
-  };
-}
-
-/**
- * Persists the Polar license record inside the plugin's own `data.json` settings object.
- */
-export function createPluginSettingsStorageAdapter(
-  getRecord: () => PolarLicenseRecord | null,
-  setRecord: (record: PolarLicenseRecord | null) => Promise<void>
-): LicenseStorageAdapter {
-  return {
-    async get(): Promise<PolarLicenseRecord | null> {
-      const rec = getRecord();
-      return rec ? { ...rec } : null;
-    },
-    async set(_key: string, value: PolarLicenseRecord): Promise<void> {
-      await setRecord({ ...value });
-    },
-    async remove(): Promise<void> {
-      await setRecord(null);
-    }
-  };
 }

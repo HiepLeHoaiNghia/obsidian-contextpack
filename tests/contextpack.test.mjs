@@ -24,13 +24,6 @@ import {
   compileProContext,
   compileProfileContext
 } from '../.test-dist/context-compiler.mjs';
-import {
-  POLAR_CONFIG,
-  POLAR_ERROR_CODES,
-  createMemoryStorageAdapter,
-  createPolarLicenseClient,
-  maskLicenseKey
-} from '../.test-dist/polar-license.mjs';
 
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -38,17 +31,6 @@ function makeNote(path, content) {
   const filename = path.split('/').pop() || path;
   const basename = filename.replace(/\.md$/i, '');
   return { path, basename, content };
-}
-
-function makeMockResponse(status, payload) {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    async text() {
-      if (payload === null || payload === undefined) return '';
-      return typeof payload === 'string' ? payload : JSON.stringify(payload);
-    }
-  };
 }
 
 function listFilesRecursive(dir, exts = null) {
@@ -430,206 +412,57 @@ test('Saved Context Profile exports CLAUDE.md within strict budget and respects 
 });
 
 // ---------------------------------------------------------------------------
-// 5. Polar Customer Portal License Client
+// 5. Unicode & Vietnamese TF-IDF Relevance Scoring
 // ---------------------------------------------------------------------------
 
-test('Polar client uses expected public config and masks keys safely', () => {
-  assert.equal(POLAR_CONFIG.organizationId, 'ff7676fe-8935-4c58-9bba-6f2f7f9db307');
-  assert.equal(POLAR_CONFIG.apiBaseUrl, 'https://api.polar.sh/v1/customer-portal/license-keys');
-  assert.equal(POLAR_CONFIG.checkoutUrl, 'https://buy.polar.sh/polar_cl_NJLl1USf2iuHngrKuc7MOSbRRT2tMJi1iKWss4IvAHf');
-  assert.equal(POLAR_CONFIG.offlineGraceMs, 7 * 24 * 60 * 60 * 1000);
-  assert.equal(maskLicenseKey('CTXP-1234-5678-9ABC'), 'CTXP-****-9ABC');
-  assert.equal(maskLicenseKey('short'), '****');
-});
+test('Unicode TF-IDF ranks Vietnamese notes accurately by semantic term overlap', () => {
+  const vault = [
+    makeNote(
+      'KienTruc.md',
+      'Thiết kế hệ thống thanh toán kế toán sổ cái kiểm toán giao dịch cơ sở dữ liệu. Xem [[KeToanLienQuan]] và [[NauAnKhongLienQuan]].'
+    ),
+    makeNote(
+      'KeToanLienQuan.md',
+      'Chi tiết đối soát sổ cái thanh toán giao dịch kế toán cơ sở dữ liệu kiểm toán nội bộ.\n'.repeat(6)
+    ),
+    makeNote(
+      'NauAnKhongLienQuan.md',
+      'Công thức nấu phở bò bún chả rau thơm nước dùng hành lá gia vị bếp.\n'.repeat(6)
+    )
+  ];
 
-test('Polar client: activate OK -> validate OK -> deactivate OK', async () => {
-  let clock = 1_700_000_000_000;
-  const requests = [];
-  const storage = createMemoryStorageAdapter();
+  const res = compileProContext(
+    { seedPath: 'KienTruc.md', maxHops: 1, includeBacklinks: false, tokenBudget: 2000 },
+    vault
+  );
 
-  const client = createPolarLicenseClient({
-    storage,
-    now: () => clock,
-    fetchImpl: async (url, init) => {
-      requests.push({ url, body: JSON.parse(init.body) });
-      if (url.endsWith('/activate')) {
-        return makeMockResponse(200, {
-          id: 'act_123',
-          license_key: { status: 'granted', expires_at: null }
-        });
-      }
-      if (url.endsWith('/validate')) {
-        return makeMockResponse(200, {
-          license_key: { status: 'granted', expires_at: null },
-          activation: { id: 'act_123' }
-        });
-      }
-      if (url.endsWith('/deactivate')) {
-        return makeMockResponse(204, null);
-      }
-      return makeMockResponse(404, { detail: 'Not found' });
-    }
-  });
-
-  // Activate
-  const act = await client.activateLicense('CTXP-VALID-KEY-1234');
-  assert.equal(act.ok, true);
-  assert.equal(act.active, true);
-  assert.equal(act.license?.activationId, 'act_123');
-  assert.equal(await client.isProActive(), true);
-  assert.equal(requests[0].body.organization_id, POLAR_CONFIG.organizationId);
-
-  // Validate later
-  clock += 24 * 60 * 60 * 1000;
-  const val = await client.validateLicense();
-  assert.equal(val.ok, true);
-  assert.equal(val.active, true);
-  assert.equal(val.offlineGrace, false);
-  assert.equal(val.license?.lastValidatedAt, clock);
-
-  // Deactivate
-  const deact = await client.deactivateLicense();
-  assert.equal(deact.ok, true);
-  assert.equal(deact.active, false);
-  assert.equal(await client.isProActive(), false);
-  assert.equal(await client.getStoredLicense(), null);
-});
-
-test('Polar client rejects invalid key (404), empty key, and activation limit reached', async () => {
-  const storage = createMemoryStorageAdapter();
-  const client = createPolarLicenseClient({
-    storage,
-    fetchImpl: async (_url, init) => {
-      const body = JSON.parse(init.body);
-      if (body.key === 'BAD-KEY') {
-        return makeMockResponse(404, { detail: 'License key not found' });
-      }
-      if (body.key === 'FULL-SEATS') {
-        return makeMockResponse(403, { detail: 'Activation limit reached for this license key' });
-      }
-      return makeMockResponse(500, { detail: 'Unexpected' });
-    }
-  });
-
-  const emptyRes = await client.activateLicense('   ');
-  assert.equal(emptyRes.ok, false);
-  assert.equal(emptyRes.error?.code, POLAR_ERROR_CODES.INVALID_KEY);
-
-  const notFound = await client.activateLicense('BAD-KEY');
-  assert.equal(notFound.ok, false);
-  assert.equal(notFound.active, false);
-  assert.equal(notFound.error?.code, POLAR_ERROR_CODES.INVALID_KEY);
-
-  const limitRes = await client.activateLicense('FULL-SEATS');
-  assert.equal(limitRes.ok, false);
-  assert.equal(limitRes.active, false);
-  assert.equal(limitRes.error?.code, POLAR_ERROR_CODES.ACTIVATION_LIMIT_REACHED);
-  assert.equal(await client.isProActive(), false);
-});
-
-test('Polar client immediately locks Pro when key is revoked or expired', async () => {
-  const nowMs = 1_700_000_000_000;
-  const storage = createMemoryStorageAdapter({
-    [POLAR_CONFIG.storageKey]: {
-      key: 'CTXP-REVOKED-KEY',
-      activationId: 'act_99',
-      status: 'granted',
-      expiresAt: null,
-      activatedAt: nowMs - 10_000,
-      lastValidatedAt: nowMs - 5_000
-    }
-  });
-
-  const clientRevoked = createPolarLicenseClient({
-    storage,
-    now: () => nowMs,
-    fetchImpl: async () =>
-      makeMockResponse(200, {
-        license_key: { status: 'revoked', expires_at: null }
-      })
-  });
-
-  const res = await clientRevoked.validateLicense();
-  assert.equal(res.ok, false);
-  assert.equal(res.active, false);
-  assert.equal(res.error?.code, POLAR_ERROR_CODES.EXPIRED_OR_REVOKED);
-  assert.equal(await clientRevoked.isProActive(), false);
-
-  // Expired timestamp also locks Pro
-  const expiredStorage = createMemoryStorageAdapter({
-    [POLAR_CONFIG.storageKey]: {
-      key: 'CTXP-EXPIRED-KEY',
-      activationId: 'act_100',
-      status: 'granted',
-      expiresAt: new Date(nowMs - 1000).toISOString(),
-      activatedAt: nowMs - 100_000,
-      lastValidatedAt: nowMs - 50_000
-    }
-  });
-  const clientExpired = createPolarLicenseClient({
-    storage: expiredStorage,
-    now: () => nowMs
-  });
-  assert.equal(await clientExpired.isProActive(), false);
-  const status = await clientExpired.getProStatus();
-  assert.equal(status.reason, POLAR_ERROR_CODES.EXPIRED_OR_REVOKED);
-});
-
-test('Polar client honors 7-day offline grace window and locks immediately once grace expires', async () => {
-  const t0 = 1_700_000_000_000;
-  let clock = t0;
-  const storage = createMemoryStorageAdapter({
-    [POLAR_CONFIG.storageKey]: {
-      key: 'CTXP-OFFLINE-KEY',
-      activationId: 'act_777',
-      status: 'granted',
-      expiresAt: null,
-      activatedAt: t0,
-      lastValidatedAt: t0
-    }
-  });
-
-  const client = createPolarLicenseClient({
-    storage,
-    now: () => clock,
-    fetchImpl: async () => {
-      throw new Error('Network unreachable');
-    }
-  });
-
-  // Day 6: within 7-day offline grace window -> active with offlineGrace: true
-  clock = t0 + 6 * 24 * 60 * 60 * 1000;
-  const withinGrace = await client.validateLicense();
-  assert.equal(withinGrace.ok, true);
-  assert.equal(withinGrace.active, true);
-  assert.equal(withinGrace.offlineGrace, true);
-  assert.ok((withinGrace.graceRemainingMs ?? 0) > 0);
-  assert.equal(await client.isProActive(), true);
-
-  // Day 7 + 1 second: past 7-day grace window -> locked with OFFLINE_GRACE_EXPIRED
-  clock = t0 + 7 * 24 * 60 * 60 * 1000 + 1000;
-  const expiredGrace = await client.validateLicense();
-  assert.equal(expiredGrace.ok, false);
-  assert.equal(expiredGrace.active, false);
-  assert.equal(expiredGrace.error?.code, POLAR_ERROR_CODES.OFFLINE_GRACE_EXPIRED);
-  assert.equal(await client.isProActive(), false);
+  const rel = res.included.find((n) => n.path === 'KeToanLienQuan.md');
+  const off = res.included.find((n) => n.path === 'NauAnKhongLienQuan.md');
+  assert.ok(rel && off, 'Both Vietnamese neighbors should be scored');
+  assert.ok(rel.score > off.score, `Expected Vietnamese relevant note (${rel.score}) > off-topic (${off.score})`);
 });
 
 // ---------------------------------------------------------------------------
 // 6. Security & Obsidian Community Plugin Review Invariants
 // ---------------------------------------------------------------------------
 
-test('Security & Obsidian review invariants: 0 innerHTML/outerHTML, 0 admin tokens, 0 leaks, valid manifest & README', () => {
+test('Security & Obsidian review invariants: 0 innerHTML, 0 network calls, 0 leaks, valid manifest & README', () => {
   const srcFiles = listFilesRecursive(join(REPO_ROOT, 'src'), ['.ts', '.js']);
-  assert.ok(srcFiles.length >= 10, `Expected >=10 source files, found ${srcFiles.length}`);
+  assert.ok(srcFiles.length >= 9, `Expected >=9 source files, found ${srcFiles.length}`);
 
   const unsafeDomRegex = /\b(?:innerHTML|outerHTML)\b/;
+  const networkRegex = /\b(?:fetch|requestUrl|XMLHttpRequest)\s*\(/;
   for (const file of srcFiles) {
     const content = readFileSync(file, 'utf8');
     assert.equal(
       unsafeDomRegex.test(content),
       false,
       `Forbidden DOM HTML sink found in ${file}`
+    );
+    assert.equal(
+      networkRegex.test(content),
+      false,
+      `Unexpected network call found in offline plugin file ${file}`
     );
   }
 
@@ -674,15 +507,14 @@ test('Security & Obsidian review invariants: 0 innerHTML/outerHTML, 0 admin toke
   assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
   assert.match(manifest.minAppVersion, /^\d+\.\d+\.\d+$/);
   assert.equal(typeof manifest.description, 'string');
-  assert.ok(manifest.description.length > 20);
+  assert.ok(manifest.description.length > 20 && manifest.description.length <= 250);
   assert.equal(typeof manifest.author, 'string');
   assert.equal(manifest.isDesktopOnly, false);
 
-  // Validate Optional Payments disclosure in README.md
+  // Validate offline + MIT disclosure in README.md
   const readme = readFileSync(join(REPO_ROOT, 'README.md'), 'utf8');
-  assert.ok(readme.includes('## Optional Payments'), 'README must include Optional Payments section');
-  assert.ok(readme.includes('Polar.sh'), 'README must disclose Polar.sh');
-  assert.ok(readme.includes('MIT'), 'README must disclose MIT Free Core');
+  assert.ok(readme.includes('Zero network requests'), 'README must disclose zero network requests');
+  assert.ok(readme.includes('MIT'), 'README must disclose MIT license');
 });
 
 test('Built bundle main.js exists and has zero unsafe DOM HTML sinks when present', () => {

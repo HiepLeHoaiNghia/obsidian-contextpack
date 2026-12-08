@@ -150,8 +150,12 @@
   width: 100%;
   font-family: var(--font-monospace);
   font-size: var(--font-ui-smaller);
+  line-height: 1.5;
+  background-color: var(--background-secondary);
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
   resize: vertical;
-  padding: 8px;
+  padding: 10px 12px;
   border-radius: 6px;
 }
 

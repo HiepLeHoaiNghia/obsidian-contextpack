@@ -14,7 +14,7 @@ export class BloatAuditModal extends Modal {
     contentEl.empty();
     contentEl.addClass('contextpack-modal');
 
-    contentEl.createEl('h2', { text: 'Vault Token Bloat Audit (Pro)' });
+    contentEl.createEl('h2', { text: 'Vault Token Bloat Audit' });
 
     const summary = contentEl.createDiv({ cls: 'contextpack-stats-grid' });
     const stats = [

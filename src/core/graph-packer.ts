@@ -37,7 +37,7 @@ interface GraphNodeMeta {
 }
 
 function tokenizeTerms(text: string): string[] {
-  const matches = text.toLowerCase().match(/[a-z][a-z0-9_-]{2,}/g);
+  const matches = text.normalize('NFC').toLowerCase().match(/\p{L}[\p{L}\p{N}_-]{1,}/gu);
   if (!matches) return [];
   const terms: string[] = [];
   for (const word of matches) {

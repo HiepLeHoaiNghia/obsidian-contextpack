@@ -1,7 +1,6 @@
-import { App, Notice, PluginSettingTab, Setting } from 'obsidian';
+import { App, PluginSettingTab, Setting } from 'obsidian';
 import type ContextPackPlugin from './main';
 import type { ContextProfile } from './core/types';
-import { POLAR_CONFIG } from './core/polar-license';
 
 function parseCsvList(raw: string): string[] {
   return raw
@@ -12,7 +11,6 @@ function parseCsvList(raw: string): string[] {
 
 export class ContextPackSettingTab extends PluginSettingTab {
   private readonly plugin: ContextPackPlugin;
-  private pendingLicenseKey = '';
 
   constructor(app: App, plugin: ContextPackPlugin) {
     super(app, plugin);
@@ -24,109 +22,9 @@ export class ContextPackSettingTab extends PluginSettingTab {
     containerEl.empty();
     containerEl.addClass('contextpack-settings');
 
-    void this.renderLicenseSection(containerEl);
     this.renderGeneralSection(containerEl);
     this.renderPrivacySection(containerEl);
     this.renderProfilesSection(containerEl);
-  }
-
-  private async renderLicenseSection(containerEl: HTMLElement): Promise<void> {
-    const section = containerEl.createDiv({ cls: 'contextpack-settings-section' });
-    new Setting(section).setName('Pro License (Optional · Polar.sh)').setHeading();
-
-    const status = await this.plugin.licenseClient.getProStatus();
-    const statusBox = section.createDiv({ cls: 'contextpack-license-status' });
-
-    if (status.active) {
-      const graceDays = Math.ceil(status.graceRemainingMs / (24 * 60 * 60 * 1000));
-      const label = status.offlineGrace
-        ? `Pro Active (${status.maskedKey}) — Offline grace window: ${graceDays} day(s) remaining`
-        : `Pro Active (${status.maskedKey})`;
-      statusBox.createSpan({ cls: 'contextpack-badge is-shield', text: label });
-    } else {
-      const reasonSuffix = status.error ? ` — ${status.error.message}` : '';
-      statusBox.createSpan({
-        cls: 'contextpack-muted',
-        text: `Free Core (MIT) active${reasonSuffix}`
-      });
-    }
-
-    const checkoutNote = section.createEl('p', { cls: 'contextpack-muted' });
-    checkoutNote.createSpan({
-      text: 'Free Core is 100% open-source (MIT). Pro ($19 one-time) unlocks 2-hop backlink graph packing, Saved CLAUDE.md/CONTEXT.md Profiles, Privacy & Secret Shield, and Vault Bloat Audit. '
-    });
-    const buyLink = checkoutNote.createEl('a', {
-      text: 'Purchase a Pro License on Polar.sh',
-      href: POLAR_CONFIG.checkoutUrl
-    });
-    buyLink.setAttr('target', '_blank');
-    buyLink.setAttr('rel', 'noopener noreferrer');
-
-    new Setting(section)
-      .setName('Polar License Key')
-      .setDesc('Validated directly against Polar Customer Portal API (7-day offline grace).')
-      .addText((text) =>
-        text
-          .setPlaceholder('Enter your Polar license key...')
-          .setValue(this.pendingLicenseKey)
-          .onChange((value) => {
-            this.pendingLicenseKey = value.trim();
-          })
-      )
-      .addButton((btn) =>
-        btn
-          .setButtonText('Activate')
-          .setCta()
-          .onClick(async () => {
-            if (!this.pendingLicenseKey) {
-              new Notice('Enter a license key first.');
-              return;
-            }
-            const res = await this.plugin.licenseClient.activateLicense(this.pendingLicenseKey);
-            if (res.ok && res.active) {
-              this.pendingLicenseKey = '';
-              new Notice('ContextPack Pro activated!');
-            } else {
-              new Notice(res.error?.message || 'Unable to activate license key.');
-            }
-            this.display();
-          })
-      );
-
-    if (status.license) {
-      new Setting(section)
-        .setName('Manage Activated License')
-        .setDesc(`Stored key: ${status.maskedKey}`)
-        .addButton((btn) =>
-          btn.setButtonText('Re-validate Now').onClick(async () => {
-            const res = await this.plugin.licenseClient.validateLicense();
-            if (res.active) {
-              new Notice(
-                res.offlineGrace
-                  ? 'Offline — Pro remains active inside the 7-day grace window.'
-                  : 'License validated successfully.'
-              );
-            } else {
-              new Notice(res.error?.message || 'License validation failed.');
-            }
-            this.display();
-          })
-        )
-        .addButton((btn) =>
-          btn
-            .setButtonText('Deactivate Device')
-            .setWarning()
-            .onClick(async () => {
-              const res = await this.plugin.licenseClient.deactivateLicense();
-              if (res.ok) {
-                new Notice('License deactivated on this device.');
-              } else {
-                new Notice(res.error?.message || 'Unable to deactivate license.');
-              }
-              this.display();
-            })
-        );
-    }
   }
 
   private renderGeneralSection(containerEl: HTMLElement): void {
@@ -134,7 +32,7 @@ export class ContextPackSettingTab extends PluginSettingTab {
     new Setting(section).setName('Compiler Defaults').setHeading();
 
     new Setting(section)
-      .setName('Default Token Budget (Pro)')
+      .setName('Default Token Budget')
       .setDesc('Target token ceiling for Smart Pack (e.g. 4000, 8000, 16000, 32000).')
       .addText((text) =>
         text
@@ -184,7 +82,7 @@ export class ContextPackSettingTab extends PluginSettingTab {
 
   private renderPrivacySection(containerEl: HTMLElement): void {
     const section = containerEl.createDiv({ cls: 'contextpack-settings-section' });
-    new Setting(section).setName('Privacy & Secret Shield (Pro)').setHeading();
+    new Setting(section).setName('Privacy & Secret Shield').setHeading();
 
     new Setting(section)
       .setName('Enable Privacy Shield')
@@ -234,7 +132,7 @@ export class ContextPackSettingTab extends PluginSettingTab {
   private renderProfilesSection(containerEl: HTMLElement): void {
     const section = containerEl.createDiv({ cls: 'contextpack-settings-section' });
     new Setting(section)
-      .setName('Saved Context Profiles — CLAUDE.md / CONTEXT.md Export (Pro)')
+      .setName('Saved Context Profiles — CLAUDE.md / CONTEXT.md Export')
       .setHeading();
 
     for (let idx = 0; idx < this.plugin.settings.profiles.length; idx++) {

@@ -2,16 +2,14 @@ import { App, Modal, Notice } from 'obsidian';
 import type { ContextPackSettings, PackResult, VaultNote } from '../core/types';
 import { compileFreeContext, compileProContext } from '../core/context-compiler';
 import { formatTokenCount } from '../core/token-estimator';
-import { POLAR_CONFIG } from '../core/polar-license';
 import { writeVaultMarkdownFile } from '../obsidian-adapter';
 
-export type ContextModalMode = 'free' | 'pro';
+export type ContextModalMode = 'smart' | 'quick';
 
 export interface ContextModalOptions {
   seedPath: string;
   notes: VaultNote[];
   settings: ContextPackSettings;
-  isPro: boolean;
   initialMode?: ContextModalMode;
 }
 
@@ -21,7 +19,6 @@ export class ContextPackModal extends Modal {
   private readonly seedPath: string;
   private readonly notes: VaultNote[];
   private readonly settings: ContextPackSettings;
-  private readonly isPro: boolean;
 
   private mode: ContextModalMode;
   private tokenBudget: number;
@@ -32,15 +29,13 @@ export class ContextPackModal extends Modal {
   private statsContainer!: HTMLElement;
   private breakdownContainer!: HTMLElement;
   private previewTextarea!: HTMLTextAreaElement;
-  private proNoticeEl!: HTMLElement;
 
   constructor(app: App, options: ContextModalOptions) {
     super(app);
     this.seedPath = options.seedPath;
     this.notes = options.notes;
     this.settings = options.settings;
-    this.isPro = options.isPro;
-    this.mode = options.initialMode === 'pro' && options.isPro ? 'pro' : 'free';
+    this.mode = options.initialMode || 'smart';
     this.tokenBudget = options.settings.defaultTokenBudget || 8000;
     this.maxHops = 2;
     this.includeBacklinks = true;
@@ -59,7 +54,6 @@ export class ContextPackModal extends Modal {
     });
 
     this.renderModeControls(contentEl);
-    this.proNoticeEl = contentEl.createDiv({ cls: 'contextpack-pro-banner' });
     this.statsContainer = contentEl.createDiv({ cls: 'contextpack-stats-grid' });
     this.breakdownContainer = contentEl.createDiv({ cls: 'contextpack-breakdown' });
 
@@ -79,30 +73,26 @@ export class ContextPackModal extends Modal {
     const controls = container.createDiv({ cls: 'contextpack-controls' });
 
     const modeRow = controls.createDiv({ cls: 'contextpack-control-row' });
-    const freeBtn = modeRow.createEl('button', {
-      text: 'Free: 1-Hop Links',
-      cls: this.mode === 'free' ? 'mod-cta' : ''
+    const smartBtn = modeRow.createEl('button', {
+      text: 'Smart Pack: 2-Hop + Backlinks + Budget',
+      cls: this.mode === 'smart' ? 'mod-cta' : ''
     });
-    const proBtn = modeRow.createEl('button', {
-      text: this.isPro ? 'Pro: 2-Hop + Backlinks + Budget' : 'Pro: Smart Pack (Locked)',
-      cls: this.mode === 'pro' ? 'mod-cta' : ''
+    const quickBtn = modeRow.createEl('button', {
+      text: 'Quick: 1-Hop Outgoing Links',
+      cls: this.mode === 'quick' ? 'mod-cta' : ''
     });
 
-    freeBtn.addEventListener('click', () => {
-      this.mode = 'free';
-      freeBtn.addClass('mod-cta');
-      proBtn.removeClass('mod-cta');
+    smartBtn.addEventListener('click', () => {
+      this.mode = 'smart';
+      smartBtn.addClass('mod-cta');
+      quickBtn.removeClass('mod-cta');
       this.recompute();
     });
 
-    proBtn.addEventListener('click', () => {
-      if (!this.isPro) {
-        new Notice('Smart Pack (2-hop + backlinks + token budget + Privacy Shield) requires ContextPack Pro.');
-        return;
-      }
-      this.mode = 'pro';
-      proBtn.addClass('mod-cta');
-      freeBtn.removeClass('mod-cta');
+    quickBtn.addEventListener('click', () => {
+      this.mode = 'quick';
+      quickBtn.addClass('mod-cta');
+      smartBtn.removeClass('mod-cta');
       this.recompute();
     });
 
@@ -115,14 +105,10 @@ export class ContextPackModal extends Modal {
         cls: preset === this.tokenBudget ? 'contextpack-chip is-active' : 'contextpack-chip'
       });
       btn.addEventListener('click', () => {
-        if (!this.isPro) {
-          new Notice('Token-budget packing is a Pro feature. Activate a Polar license key in Settings.');
-          return;
-        }
-        this.mode = 'pro';
+        this.mode = 'smart';
         this.tokenBudget = preset;
-        freeBtn.removeClass('mod-cta');
-        proBtn.addClass('mod-cta');
+        quickBtn.removeClass('mod-cta');
+        smartBtn.addClass('mod-cta');
         budgetRow.querySelectorAll('.contextpack-chip').forEach((el) => el.removeClass('is-active'));
         btn.addClass('is-active');
         this.recompute();
@@ -134,11 +120,10 @@ export class ContextPackModal extends Modal {
       type: 'checkbox'
     });
     backlinkInput.checked = this.includeBacklinks;
-    backlinkInput.disabled = !this.isPro;
     backlinkLabel.createSpan({ text: 'Backlinks' });
     backlinkInput.addEventListener('change', () => {
       this.includeBacklinks = backlinkInput.checked;
-      if (this.mode === 'pro') this.recompute();
+      if (this.mode === 'smart') this.recompute();
     });
   }
 
@@ -161,13 +146,9 @@ export class ContextPackModal extends Modal {
     });
 
     const exportBtn = actions.createEl('button', {
-      text: this.isPro ? 'Export to CONTEXT.md' : 'Export to CONTEXT.md (Pro)'
+      text: 'Export to CONTEXT.md'
     });
     exportBtn.addEventListener('click', async () => {
-      if (!this.isPro) {
-        new Notice('Exporting CONTEXT.md / CLAUDE.md files requires ContextPack Pro.');
-        return;
-      }
       if (!this.currentResult || !this.currentResult.markdown) {
         new Notice('Nothing to export.');
         return;
@@ -185,7 +166,7 @@ export class ContextPackModal extends Modal {
   }
 
   private recompute(): void {
-    if (this.mode === 'pro' && this.isPro) {
+    if (this.mode === 'smart') {
       this.currentResult = compileProContext(
         {
           seedPath: this.seedPath,
@@ -201,32 +182,14 @@ export class ContextPackModal extends Modal {
     } else {
       this.currentResult = compileFreeContext(this.seedPath, this.notes, {
         stripBase64: this.settings.stripBase64,
-        includeFrontmatterSummary: this.settings.includeFrontmatterSummary
+        includeFrontmatterSummary: this.settings.includeFrontmatterSummary,
+        privacy: this.settings.privacy
       });
     }
 
-    this.renderProBanner();
     this.renderStats(this.currentResult);
     this.renderBreakdown(this.currentResult);
     this.previewTextarea.value = this.currentResult.markdown;
-  }
-
-  private renderProBanner(): void {
-    this.proNoticeEl.empty();
-    if (this.isPro) {
-      this.proNoticeEl.hide();
-      return;
-    }
-    this.proNoticeEl.show();
-    this.proNoticeEl.createSpan({
-      text: 'Free Core active (1-hop compiler + token estimator). Unlock 2-hop graph packing, backlinks, Privacy & Secret Shield, and CLAUDE.md profiles with Pro ($19 one-time). '
-    });
-    const link = this.proNoticeEl.createEl('a', {
-      text: 'Get Pro License',
-      href: POLAR_CONFIG.checkoutUrl
-    });
-    link.setAttr('target', '_blank');
-    link.setAttr('rel', 'noopener noreferrer');
   }
 
   private renderStats(result: PackResult): void {
