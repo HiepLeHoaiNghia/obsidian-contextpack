@@ -187,7 +187,7 @@ export function extractTags(body: string, frontmatter: Record<string, unknown>):
 export function extractWikilinks(markdown: string): ParsedLink[] {
   const masked = maskCodeBlocks(markdown);
   const links: ParsedLink[] = [];
-  const regex = /(!)?\[\[([^\[\]\n]+?)\]\]/g;
+  const regex = /(!)?\[\[([^[\]\n]+?)\]\]/g;
 
   let match: RegExpExecArray | null;
   while ((match = regex.exec(masked)) !== null) {
@@ -341,7 +341,7 @@ export function normalizeWikilinksForAI(markdown: string): string {
     return `${placeholderPrefix}${idx}__`;
   });
 
-  text = text.replace(/(!)?\[\[([^\[\]\n]+?)\]\]/g, (_full, embed, inner: string) => {
+  text = text.replace(/(!)?\[\[([^[\]\n]+?)\]\]/g, (_full, embed, inner: string) => {
     const trimmed = inner.trim();
     const pipeIdx = trimmed.indexOf('|');
     const targetPart = pipeIdx !== -1 ? trimmed.slice(0, pipeIdx).trim() : trimmed;

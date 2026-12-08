@@ -48,7 +48,7 @@ export class ContextPackModal extends Modal {
 
     const header = contentEl.createDiv({ cls: 'contextpack-header' });
     header.createEl('h2', { text: 'ContextPack — AI Context Compiler' });
-    header.createEl('div', {
+    header.createDiv({
       cls: 'contextpack-subtitle',
       text: `Seed note: ${this.seedPath}`
     });
@@ -97,7 +97,7 @@ export class ContextPackModal extends Modal {
     });
 
     const budgetRow = controls.createDiv({ cls: 'contextpack-control-row' });
-    budgetRow.createEl('span', { cls: 'contextpack-label', text: 'Token Budget:' });
+    budgetRow.createSpan({ cls: 'contextpack-label', text: 'Token Budget:' });
 
     for (const preset of BUDGET_PRESETS) {
       const btn = budgetRow.createEl('button', {
@@ -134,31 +134,35 @@ export class ContextPackModal extends Modal {
       text: 'Copy Markdown to Clipboard',
       cls: 'mod-cta'
     });
-    copyBtn.addEventListener('click', async () => {
-      if (!this.currentResult || !this.currentResult.markdown) {
-        new Notice('Nothing to copy.');
-        return;
-      }
-      await navigator.clipboard.writeText(this.currentResult.markdown);
-      new Notice(
-        `Copied ${this.currentResult.included.length} note(s) (~${this.currentResult.totalTokens.toLocaleString()} tokens).`
-      );
+    copyBtn.addEventListener('click', () => {
+      void (async () => {
+        if (!this.currentResult || !this.currentResult.markdown) {
+          new Notice('Nothing to copy.');
+          return;
+        }
+        await navigator.clipboard.writeText(this.currentResult.markdown);
+        new Notice(
+          `Copied ${this.currentResult.included.length} note(s) (~${this.currentResult.totalTokens.toLocaleString()} tokens).`
+        );
+      })();
     });
 
     const exportBtn = actions.createEl('button', {
       text: 'Export to CONTEXT.md'
     });
-    exportBtn.addEventListener('click', async () => {
-      if (!this.currentResult || !this.currentResult.markdown) {
-        new Notice('Nothing to export.');
-        return;
-      }
-      const target = await writeVaultMarkdownFile(
-        this.app,
-        'CONTEXT.md',
-        this.currentResult.markdown
-      );
-      new Notice(`Exported context pack to ${target.path}.`);
+    exportBtn.addEventListener('click', () => {
+      void (async () => {
+        if (!this.currentResult || !this.currentResult.markdown) {
+          new Notice('Nothing to export.');
+          return;
+        }
+        const target = await writeVaultMarkdownFile(
+          this.app,
+          'CONTEXT.md',
+          this.currentResult.markdown
+        );
+        new Notice(`Exported context pack to ${target.path}.`);
+      })();
     });
 
     const closeBtn = actions.createEl('button', { text: 'Close' });

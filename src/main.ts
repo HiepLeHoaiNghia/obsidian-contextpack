@@ -48,8 +48,8 @@ export default class ContextPackPlugin extends Plugin {
 
     // Command 2: Open interactive modal with breakdown & controls
     this.addCommand({
-      id: 'open-contextpack-modal',
-      name: 'Open ContextPack preview & token breakdown',
+      id: 'open-preview-modal',
+      name: 'Open preview & token breakdown',
       callback: () => {
         void this.openContextModal('smart');
       }

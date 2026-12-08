@@ -1,10 +1,10 @@
 {
   "id": "contextpack",
   "name": "ContextPack",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "minAppVersion": "1.4.0",
   "description": "Compile notes and wikilinks into clean, token-budgeted Markdown context packs for AI coding agents and LLMs — 100% free, local, and offline with Privacy & Secret Shield.",
   "author": "Hiep Le Hoai Nghia",
-  "authorUrl": "https://github.com/HiepLeHoaiNghia/obsidian-contextpack",
+  "authorUrl": "https://github.com/HiepLeHoaiNghia",
   "isDesktopOnly": false
 }
